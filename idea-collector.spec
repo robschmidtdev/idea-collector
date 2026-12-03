@@ -54,19 +54,6 @@ elif sys.platform == "darwin":
         "objc",
         "webview.platforms.cocoa",
     ]
-else:
-    hiddenimports += [
-        "PyQt6",
-        "PyQt6.QtCore",
-        "PyQt6.QtGui",
-        "PyQt6.QtNetwork",
-        "PyQt6.QtWebChannel",
-        "PyQt6.QtWebEngineCore",
-        "PyQt6.QtWebEngineWidgets",
-        "PyQt6.QtWidgets",
-        "qtpy",
-        "webview.platforms.qt",
-    ]
 
 datas = [
     (str(APP_PROJECT_DIR / "main" / "migrations"), "main/migrations"),
@@ -76,11 +63,15 @@ datas = [
 datas += collect_data_files("django")
 datas += collect_data_files("django_ckeditor_5")
 datas += collect_data_files("tzdata")
-datas += collect_data_files("webview")
 
 excludes = [
     "pytest",
 ]
+
+if sys.platform in ("win32", "darwin"):
+    datas += collect_data_files("webview")
+else:
+    excludes += ["webview"]
 
 icon = None
 if sys.platform == "win32":

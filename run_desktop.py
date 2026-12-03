@@ -1,5 +1,4 @@
 ﻿import argparse
-import importlib
 import os
 import socket
 import sys
@@ -8,14 +7,10 @@ import time
 import traceback
 import urllib.error
 import urllib.request
+import webbrowser
 from pathlib import Path
 
-if sys.platform.startswith("linux") and getattr(sys, "frozen", False):
-    os.environ["PYWEBVIEW_GUI"] = "qt"
-    os.environ["QT_API"] = "pyqt6"
-
 import django
-import webview
 from django.core.management import call_command
 
 
@@ -158,34 +153,6 @@ def run_self_test():
     return 0
 
 
-def run_gui_self_test():
-    try:
-        from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR
-        from PyQt6.QtWebEngineWidgets import QWebEngineView  # noqa: F401
-        import qtpy
-    except Exception:
-        traceback.print_exc()
-        print_gui_diagnostics()
-        print("GUI self-test failed", file=sys.stderr)
-        return 1
-    print(
-        f"GUI self-test passed: Qt {QT_VERSION_STR}, "
-        f"PyQt {PYQT_VERSION_STR}, qtpy {qtpy.QT_VERSION}"
-    )
-    return 0
-
-
-def print_gui_diagnostics():
-    print("GUI backend check:", file=sys.stderr)
-    for module in ("qtpy", "PyQt6.QtCore", "PyQt6.QtWebEngineWidgets", "gi"):
-        try:
-            importlib.import_module(module)
-        except BaseException as exc:
-            print(f"  {module}: {type(exc).__name__}: {exc}", file=sys.stderr)
-        else:
-            print(f"  {module}: ok", file=sys.stderr)
-
-
 def serve_forever(url):
     print(f"Server running at {url}. Press Ctrl+C to stop.")
     try:
@@ -193,6 +160,16 @@ def serve_forever(url):
             time.sleep(3600)
     except KeyboardInterrupt:
         return 0
+
+
+def serve_in_browser(url):
+    try:
+        opened = webbrowser.open(url)
+    except Exception:
+        opened = False
+    if not opened:
+        print(f"Could not open a browser automatically. Open {url} manually.")
+    return serve_forever(url)
 
 
 def main(argv=None):
@@ -207,17 +184,9 @@ def main(argv=None):
         action="store_true",
         help="run the local server without opening a desktop window",
     )
-    parser.add_argument(
-        "--gui-self-test",
-        action="store_true",
-        help="check that the bundled Qt bindings load and exit",
-    )
     args = parser.parse_args(argv)
 
     setup_logging()
-
-    if args.gui_self_test:
-        return run_gui_self_test()
 
     base_dir = get_base_dir()
     start_django(base_dir)
@@ -236,22 +205,19 @@ def main(argv=None):
     if args.no_window:
         return serve_forever(URL)
 
+    if sys.platform.startswith("linux"):
+        return serve_in_browser(URL)
+
+    import webview
+
     icon_path = get_icon_path(base_dir)
     try:
         webview.create_window("Idea Collector", URL, width=1200, height=800)
         webview.start(icon=str(icon_path) if icon_path else None)
     except webview.WebViewException as exc:
         print(f"Could not open the desktop window: {exc}", file=sys.stderr)
-        print_gui_diagnostics()
-        if sys.platform.startswith("linux"):
-            print(
-                "Install the Qt runtime libraries, for example on Debian/Ubuntu:\n"
-                "  sudo apt install libgl1 libegl1 libxkbcommon-x11-0 libdbus-1-3 "
-                "libxcb-cursor0 libnss3 libasound2",
-                file=sys.stderr,
-            )
         print(f"The app stays available in a browser at {URL}", file=sys.stderr)
-        return serve_forever(URL)
+        return serve_in_browser(URL)
     return 0
 
 

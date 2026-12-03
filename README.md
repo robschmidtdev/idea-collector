@@ -35,18 +35,15 @@ unpack it:
 The Linux ZIP keeps the executable bit. If your extraction tool drops it, run
 `chmod +x IdeaCollector/IdeaCollector` once.
 
-The Linux build uses Qt (QtWebEngine). It needs a few system libraries that are
-not part of the ZIP, and Linux builds are made on Ubuntu 22.04, so glibc 2.35 or
-newer is required (Ubuntu 22.04, Debian 12, Fedora 36 or newer):
+The app starts without a terminal window. On Windows and macOS it opens its own
+window; on Linux it runs as a local server and opens your default web browser, so
+no Qt or extra system libraries are needed. A browser and a way to launch it
+(`xdg-open`, or a `BROWSER` environment variable) should be available. If the
+browser does not open automatically, the app prints the URL so you can open it
+yourself.
 
-```bash
-sudo apt install libgl1 libegl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0 \
-  libnss3 libasound2
-```
-
-If the window does not open, the app prints which Qt module failed to load and
-keeps serving the app in a browser. `IdeaCollector --gui-self-test` checks the
-bundled Qt libraries without opening a window.
+Linux builds are made on Ubuntu 22.04, so glibc 2.35 or newer is required
+(Ubuntu 22.04, Debian 12, Fedora 36 or newer).
 
 Python is included in these builds, so it does not have to be installed
 separately. On Windows, the Microsoft Edge WebView2 runtime is required (already
@@ -167,8 +164,9 @@ venv/bin/python -m pip install -r requirements-build.txt
 venv/bin/python -m PyInstaller --noconfirm --clean idea-collector.spec
 ```
 
-The packaged application is written to `dist/`. On Linux the build uses Qt
-(PyQt6), on macOS PyObjC, and on Windows Microsoft Edge WebView2. The frozen app
+The packaged application is written to `dist/`. On Windows and macOS the app
+opens a native window (Microsoft Edge WebView2 and PyObjC/WebKit); on Linux it
+opens your default web browser and bundles no GUI toolkit at all. The frozen app
 keeps its database, media files, secret key, and `storage.json` in the per-user
 data directory; set `IDEACOLLECTOR_DATA_DIR` to override it. The host and allowed
 hosts can be changed at runtime with `IDEACOLLECTOR_HOST` and
