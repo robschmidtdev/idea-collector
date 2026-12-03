@@ -43,6 +43,52 @@ def get_icon_path(base_dir):
     return icon_path if icon_path.is_file() else None
 
 
+class _Tee:
+    def __init__(self, stream, log_file):
+        self.stream = stream
+        self.log_file = log_file
+
+    def write(self, data):
+        if self.stream is not None:
+            self.stream.write(data)
+        try:
+            self.log_file.write(data)
+            self.log_file.flush()
+        except Exception:
+            pass
+
+    def flush(self):
+        if self.stream is not None:
+            try:
+                self.stream.flush()
+            except Exception:
+                pass
+        try:
+            self.log_file.flush()
+        except Exception:
+            pass
+
+    def isatty(self):
+        return False
+
+
+def setup_logging():
+    if not is_frozen():
+        return
+    try:
+        from idea_collector import storage_config
+
+        log_dir = storage_config.get_data_dir()
+    except Exception:
+        return
+    try:
+        log_file = open(log_dir / "app.log", "a", encoding="utf-8", buffering=1)
+    except Exception:
+        return
+    sys.stdout = _Tee(sys.stdout, log_file)
+    sys.stderr = _Tee(sys.stderr, log_file)
+
+
 def wait_for_server(host, port, timeout=30):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -168,6 +214,8 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
 
+    setup_logging()
+
     if args.gui_self_test:
         return run_gui_self_test()
 
@@ -209,6 +257,10 @@ def main(argv=None):
 
 if __name__ == "__main__":
     exit_code = main()
-    sys.stdout.flush()
-    sys.stderr.flush()
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None:
+            try:
+                stream.flush()
+            except Exception:
+                pass
     os._exit(exit_code)
