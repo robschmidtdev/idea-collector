@@ -88,6 +88,9 @@ CKEDITOR_5_IMAGE_CLEANUP = True
 
 CKEDITOR_5_CONFIGS = {
     'default': {
+        # Disable automatic media embeds so a pasted YouTube (or other) link
+        # stays plain text instead of turning into a video thumbnail.
+        'removePlugins': ['MediaEmbed'],
         'toolbar': {
             'items': [
                 'heading', '|',
