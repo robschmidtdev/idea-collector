@@ -35,34 +35,26 @@ unpack it:
 The Linux ZIP keeps the executable bit. If your extraction tool drops it, run
 `chmod +x IdeaCollector/IdeaCollector` once.
 
-The app starts without a terminal window. On Windows and macOS it opens its own
-window; on Linux it runs as a local server and opens your default web browser, so
-no Qt or extra system libraries are needed. A browser and a way to launch it
-(`xdg-open`, or a `BROWSER` environment variable) should be available. If the
+On Windows and macOS it opens its own native
+window; on Linux it runs as a local server and opens your default web browser.
+ A browser and a way to launch it (`xdg-open`, or a `BROWSER` environment variable) should be available. If the
 browser does not open automatically, the app prints the URL so you can open it
 yourself.
 
 Linux builds are made on Ubuntu 22.04, so glibc 2.35 or newer is required
 (Ubuntu 22.04, Debian 12, Fedora 36 or newer).
 
-Python is included in these builds, so it does not have to be installed
-separately. On Windows, the Microsoft Edge WebView2 runtime is required (already
-included in Windows 11 and recent Windows 10 versions). The app keeps its
-database, media files, secret key, and `storage.json` in a per-user data
-directory; set `IDEACOLLECTOR_DATA_DIR` to override it.
+On Windows, the Microsoft Edge WebView2 runtime is required (already
+included in Windows 11 and recent Windows 10 versions).
 
 ## Requirements for running from source
 
 - Python 3.11 or newer (must be available in `PATH`)
-- On Debian/Ubuntu: `sudo apt install python3-venv python3-pip`
-
-The packaged app does not need Python. See [Run from source](#run-from-source).
 
 ## Access from phone or tablet
 
 By default the app only listens on `127.0.0.1` and only allows that host. The
-network settings can be changed at runtime with environment variables, so no
-rebuild is required - also not for the packaged application:
+network settings can be changed at runtime with environment variables:
 
 - `IDEACOLLECTOR_HOST` - interface to bind (`127.0.0.1` = local only,
   `0.0.0.0` = all network interfaces).
@@ -96,10 +88,6 @@ DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost,192.168.1.50 \
 ./IdeaCollector.app/Contents/MacOS/IdeaCollector
 ```
 
-When running from source, start `venv\Scripts\python.exe run_desktop.py`
-(Windows) or `venv/bin/python run_desktop.py` (Linux/macOS) from the same terminal
-instead of the packaged executable.
-
 To use it from a phone or tablet in your own trusted network:
 
 1. **Find the computer's address.** Use `ipconfig` on Windows, `hostname -I` on
@@ -109,12 +97,11 @@ To use it from a phone or tablet in your own trusted network:
    `8000`). On Windows, confirm the firewall prompt when the app starts or add an
    inbound rule for the port.
 3. **Start the app** with the environment variables above and open
-   `http://<computer-ip>:8000` on the other device, for example
+   `http://<computer-ip>:8000` on your phone or tablet (or other device in your network), for example
    `http://192.168.1.50:8000`.
 
-Create an account first under **Settings** so the app asks for a login. Only do
-this in a trusted network and never expose the server directly to the internet -
-it runs with Django's development server and `DEBUG` enabled.
+For extra security, create an account first under **Settings** so the app asks for a login. Only do
+this in a trusted network and never expose the server directly to the internet.
 
 ## Run from source
 
