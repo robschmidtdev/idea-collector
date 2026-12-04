@@ -109,7 +109,7 @@
         <div class="list-group shadow-sm mb-4">
             {% for f in item.files.all %}
                 <div class="list-group-item py-3">
-                    <a href="{{ f.file.url }}" target="_blank" rel="noopener">{{ f.file.name }}</a>
+                    <a href="{{ f.file.url }}" target="_blank" rel="noopener" class="text-break">{{ f.file.name }}</a>
                 </div>
             {% endfor %}
         </div>

@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 from pathlib import Path
 from unittest import mock
@@ -122,8 +123,9 @@ class MediaRootSettingsTests(TestCase):
         self.assertEqual(str(default_storage.location), new_media_root)
         self.assertContains(response, f"Media root changed to {new_media_root}")
 
-    def test_save_media_root_warns_when_directory_missing(self):
-        missing_media_root = "/tmp/does-not-exist-ideacollector-media"
+    def test_save_media_root_creates_missing_directory(self):
+        missing_media_root = str(Path(tempfile.mkdtemp()) / "does-not-exist-ideacollector-media")
+        self.assertFalse(os.path.exists(missing_media_root))
         with mock.patch("idea_collector.storage_config.save_media_root") as save_mock:
             response = self.client.post(
                 "/settings/",
@@ -133,8 +135,9 @@ class MediaRootSettingsTests(TestCase):
                 },
                 follow=True,
             )
-        save_mock.assert_called_once_with(missing_media_root)
-        self.assertContains(response, "does not exist yet")
+        save_mock.assert_called_once_with(os.path.abspath(missing_media_root))
+        self.assertTrue(os.path.isdir(missing_media_root))
+        self.assertContains(response, "Media root changed to")
 
     def test_save_settings_does_not_touch_storage(self):
         original_media_root = str(settings.MEDIA_ROOT)
@@ -158,22 +161,27 @@ class DatabasePathSettingsTests(TestCase):
     def test_settings_page_renders_database_path_field(self):
         response = self.client.get("/settings/")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Database Path")
+        self.assertContains(response, "Database Folder")
 
     def test_save_database_path_does_not_apply_before_restart(self):
-        new_database_path = str(Path(tempfile.mkdtemp()) / "new.sqlite3")
+        new_database_dir = tempfile.mkdtemp()
         original_database_path = str(settings.DATABASES["default"]["NAME"])
-        with mock.patch("idea_collector.storage_config.save_database_path") as save_mock:
+        expected_saved_path = os.path.abspath(
+            os.path.join(new_database_dir, os.path.basename(original_database_path))
+        )
+        with mock.patch("idea_collector.storage_config.save_database_path") as save_mock, mock.patch(
+            "main.views._copy_sqlite_database", return_value=False
+        ):
             response = self.client.post(
                 "/settings/",
                 {
                     "media_root": str(settings.MEDIA_ROOT),
-                    "database_path": new_database_path,
+                    "database_path": new_database_dir,
                     "save_storage": "",
                 },
                 follow=True,
             )
-        save_mock.assert_called_once_with(new_database_path)
+        save_mock.assert_called_once_with(expected_saved_path)
         self.assertEqual(str(settings.DATABASES["default"]["NAME"]), original_database_path)
         self.assertContains(response, "Restart the app")
 

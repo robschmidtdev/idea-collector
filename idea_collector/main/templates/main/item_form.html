@@ -89,7 +89,7 @@
                             {% for f in item.files.all %}
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" name="delete_files" value="{{ f.pk }}" id="deleteFile{{ f.pk }}">
-                                    <label class="form-check-label" for="deleteFile{{ f.pk }}">{{ f.file.name }}</label>
+                                    <label class="form-check-label text-break" for="deleteFile{{ f.pk }}">{{ f.file.name }}</label>
                                 </div>
                             {% endfor %}
                         </div>

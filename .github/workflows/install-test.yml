@@ -83,7 +83,7 @@ jobs:
             exit 1
           fi
 
-          venv/bin/python idea_collector/manage.py test
+          venv/bin/python idea_collector/manage.py test main
 
       - name: Install, start and test (Windows)
         if: runner.os == 'Windows'
@@ -122,7 +122,7 @@ jobs:
               Write-Output "Server did not start within 180 seconds"
               $exitCode = 1
             } else {
-              & venv\Scripts\python.exe idea_collector\manage.py test
+              & venv\Scripts\python.exe idea_collector\manage.py test main
               $exitCode = $LASTEXITCODE
             }
           } finally {
