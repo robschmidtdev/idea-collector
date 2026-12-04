@@ -111,19 +111,6 @@ CKEDITOR_5_CONFIGS = {
             ],
             'styles': ['alignLeft', 'alignCenter', 'alignRight'],
         },
-        # Give every link target="_blank" automatically, so pywebview opens it
-        # in the system's default browser (OPEN_EXTERNAL_LINKS_IN_BROWSER).
-        'link': {
-            'decorators': {
-                'openInNewTab': {
-                    'mode': 'automatic',
-                    'attributes': {
-                        'target': '_blank',
-                        'rel': 'noopener noreferrer',
-                    },
-                },
-            },
-        },
         'table': {
             'contentToolbar': [
                 'tableColumn', 'tableRow', 'mergeTableCells',

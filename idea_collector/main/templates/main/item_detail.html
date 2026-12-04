@@ -1,5 +1,6 @@
 {% extends "main/base.html" %}
 {% load static %}
+{% load main_extras %}
 
 {% block title %}Item Detail - {{ settings.title }}{% endblock %}
 
@@ -67,7 +68,7 @@
             </p>
             <hr>
             <div class="item-description ck-content fs-5">
-                {{ item.description|safe }}
+                {{ item.description|open_links_in_new_tab }}
             </div>
 
         </div>

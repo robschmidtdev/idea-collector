@@ -11,6 +11,8 @@ from django.test import TestCase, override_settings
 
 from idea_collector import storage_config
 
+from .templatetags.main_extras import open_links_in_new_tab
+
 
 class StorageConfigTests(TestCase):
     def test_get_media_root_falls_back_to_env_without_config_file(self):
@@ -291,3 +293,32 @@ class PathBrowserTests(TestCase):
     def test_authenticated_user_may_browse(self):
         response = self.client.get("/settings/browse/", REMOTE_ADDR="203.0.113.9")
         self.assertEqual(response.status_code, 200)
+
+
+class OpenLinksInNewTabTests(TestCase):
+    def test_adds_target_and_rel_to_plain_link(self):
+        result = open_links_in_new_tab('<a href="https://youtube.com/watch?v=x">yt</a>')
+        self.assertIn('target="_blank"', result)
+        self.assertIn('rel="noopener noreferrer"', result)
+
+    def test_leaves_existing_target_untouched(self):
+        original = '<a href="https://a.de" target="_self">x</a>'
+        self.assertEqual(open_links_in_new_tab(original), original)
+
+    def test_keeps_existing_rel_and_only_adds_target(self):
+        result = open_links_in_new_tab('<a href="https://a.de" rel="me">x</a>')
+        self.assertIn('target="_blank"', result)
+        self.assertIn('rel="me"', result)
+        self.assertNotIn("noopener", result)
+
+    def test_does_not_match_non_anchor_tags(self):
+        original = "<abbr title='h'>h</abbr>"
+        self.assertEqual(open_links_in_new_tab(original), original)
+
+    def test_anchor_without_href_is_left_unchanged(self):
+        original = '<a name="top">x</a>'
+        self.assertEqual(open_links_in_new_tab(original), original)
+
+    def test_empty_value_returned_unchanged(self):
+        self.assertEqual(open_links_in_new_tab(""), "")
+        self.assertIsNone(open_links_in_new_tab(None))
