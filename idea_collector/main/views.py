@@ -14,6 +14,7 @@ from django.forms import modelform_factory
 from django.http import JsonResponse
 from django.db import models
 from idea_collector import storage_config
+from .media_cleanup import cleanup_orphaned_media
 from .forms import (
     CustomFilterForm,
     DatabasePathForm,
@@ -142,6 +143,15 @@ def save_database_path_from_post(request):
 
 
 
+def _format_size(num_bytes):
+    size = float(num_bytes)
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024:
+            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{size:.1f} TB"
+
+
 def _is_local_request(request):
     try:
         return ipaddress.ip_address(request.META.get("REMOTE_ADDR", "")).is_loopback
@@ -246,6 +256,23 @@ def settings_view(request):
             database_path_form = save_database_path_from_post(request) or DatabasePathForm(request.POST)
             if not media_root_form.errors and not database_path_form.errors:
                 return redirect('settings')
+
+        elif 'cleanup_media' in request.POST:
+            if not can_manage_storage:
+                messages.warning(
+                    request,
+                    'Media cleanup can only be run on the host machine or while signed in.',
+                )
+                return redirect('settings')
+            deleted, kept, freed_bytes = cleanup_orphaned_media()
+            if deleted:
+                messages.success(
+                    request,
+                    f"Removed {len(deleted)} unused media file(s) and freed {_format_size(freed_bytes)}.",
+                )
+            else:
+                messages.info(request, "No unused media files found.")
+            return redirect('settings')
 
         elif 'create_account' in request.POST and not request.user.is_authenticated:
             if not can_register:

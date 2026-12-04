@@ -266,6 +266,48 @@
 
                         <button type="submit" name="save_storage" class="btn btn-primary mt-2">Save Storage</button>
                     </form>
+
+                    <hr class="my-4">
+
+                    <h5 class="mb-2">Unused Media Files</h5>
+                    <p class="text-muted small">
+                        Files uploaded through the editor stay on disk when they are removed from a text.
+                        This action deletes unreferenced files inside the app's own upload folders
+                        (content/ckeditor, items/videos, items/audios, items/files). Files newer than
+                        24 hours are kept so uploads from open editor sessions are not lost.
+                    </p>
+                    <p class="text-muted small">
+                        It is recommended to back up the <strong>items</strong> folder before running the cleanup.
+                    </p>
+                    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cleanupMediaModal">
+                        <i class="bi bi-eraser"></i> Clean Up Unused Files
+                    </button>
+                </div>
+            </div>
+
+            <div class="modal fade" id="cleanupMediaModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form method="post">
+                            {% csrf_token %}
+                            <div class="modal-header">
+                                <h5 class="modal-title">Clean Up Unused Media Files</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                Unused files inside the app's upload folders will be deleted
+                                from <strong>{{ media_root }}</strong>. No other files or folders are touched.
+                                This cannot be undone.
+                                <div class="alert alert-warning py-2 mt-3 mb-0">
+                                    It is recommended to back up the <strong>items</strong> folder before cleaning up.
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" name="cleanup_media" class="btn btn-danger">Clean Up</button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
             </div>
             {% endif %}

@@ -1,16 +1,21 @@
 import json
 import os
 import tempfile
+import time
+from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.test import TestCase, override_settings
 
 from idea_collector import storage_config
 
+from .media_cleanup import cleanup_orphaned_media
+from .models import Item, ItemFile
 from .templatetags.main_extras import open_links_in_new_tab
 
 
@@ -293,6 +298,97 @@ class PathBrowserTests(TestCase):
     def test_authenticated_user_may_browse(self):
         response = self.client.get("/settings/browse/", REMOTE_ADDR="203.0.113.9")
         self.assertEqual(response.status_code, 200)
+
+
+class ItemDetailTimestampTests(TestCase):
+    def test_shows_created_and_updated(self):
+        item = Item.objects.create(name="Timestamp item", description="")
+        Item.objects.filter(pk=item.pk).update(
+            updated_at=item.created_at + timedelta(hours=2)
+        )
+        response = self.client.get(f"/items/{item.pk}/")
+        self.assertContains(response, "Created on")
+        self.assertContains(response, "Updated on")
+
+    def test_hides_updated_when_never_edited(self):
+        item = Item.objects.create(name="Fresh item", description="")
+        response = self.client.get(f"/items/{item.pk}/")
+        self.assertContains(response, "Created on")
+        self.assertNotContains(response, "Updated on")
+
+
+class MediaCleanupTests(TestCase):
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp_dir.cleanup)
+        self.override = override_settings(MEDIA_ROOT=self.tmp_dir.name)
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+
+        self.media_root = Path(self.tmp_dir.name)
+        (self.media_root / "content" / "ckeditor").mkdir(parents=True)
+
+        self.used_image = self.media_root / "content" / "ckeditor" / "used.png"
+        self.used_image.write_bytes(b"used")
+        self.orphan_image = self.media_root / "content" / "ckeditor" / "orphan.png"
+        self.orphan_image.write_bytes(b"orphan-file-content")
+
+        self.item = Item.objects.create(
+            name="Referencing item",
+            description='<p><img src="/media/content/ckeditor/used.png"></p>',
+        )
+        self.item_file = ItemFile.objects.create(
+            item=self.item,
+            file=ContentFile(b"pdf", name="doc.pdf"),
+        )
+        self.attached_file = self.media_root / self.item_file.file.name
+        for path in (self.used_image, self.orphan_image, self.attached_file):
+            os.utime(path, (time.time() - 48 * 3600,) * 2)
+
+    def test_deletes_only_unreferenced_files(self):
+        deleted, kept, freed_bytes = cleanup_orphaned_media()
+        self.assertEqual([os.path.join("content", "ckeditor", "orphan.png")], [d for d in deleted])
+        self.assertEqual(2, kept)
+        self.assertGreater(freed_bytes, 0)
+        self.assertTrue(self.used_image.exists())
+        self.assertTrue(self.attached_file.exists())
+        self.assertFalse(self.orphan_image.exists())
+
+    def test_keeps_files_inside_grace_period(self):
+        os.utime(self.orphan_image, (time.time(), time.time()))
+        deleted, kept, _ = cleanup_orphaned_media()
+        self.assertEqual([], deleted)
+        self.assertEqual(3, kept)
+        self.assertTrue(self.orphan_image.exists())
+
+    def test_settings_post_cleanup_removes_orphans(self):
+        response = self.client.post("/settings/", {"cleanup_media": ""}, follow=True)
+        self.assertContains(response, "Removed 1 unused media file")
+        self.assertFalse(self.orphan_image.exists())
+        self.assertTrue(self.used_image.exists())
+
+    def test_never_touches_files_outside_managed_folders(self):
+        (self.media_root / "backups").mkdir()
+        outside = self.media_root / "backups" / "police.pdf"
+        outside.write_bytes(b"important")
+        loose = self.media_root / "holiday.jpg"
+        loose.write_bytes(b"photo")
+        old = time.time() - 48 * 3600
+        os.utime(outside, (old, old))
+        os.utime(loose, (old, old))
+
+        deleted, kept, _ = cleanup_orphaned_media()
+        self.assertEqual([os.path.join("content", "ckeditor", "orphan.png")], deleted)
+        self.assertTrue(outside.exists())
+        self.assertTrue(loose.exists())
+        self.assertTrue((self.media_root / "backups").exists())
+
+    def test_remote_anonymous_cannot_trigger_cleanup(self):
+        response = self.client.post(
+            "/settings/", {"cleanup_media": ""}, REMOTE_ADDR="203.0.113.9"
+        )
+        self.assertRedirects(response, "/settings/")
+        self.assertTrue(self.orphan_image.exists())
 
 
 class OpenLinksInNewTabTests(TestCase):
