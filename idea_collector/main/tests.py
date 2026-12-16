@@ -318,6 +318,15 @@ class ItemDetailTimestampTests(TestCase):
         self.assertContains(response, "Created on")
         self.assertNotContains(response, "Updated on")
 
+    def test_hides_updated_when_difference_is_below_display_precision(self):
+        item = Item.objects.create(name="Fresh item", description="")
+        Item.objects.filter(pk=item.pk).update(
+            updated_at=item.created_at + timedelta(microseconds=1)
+        )
+        response = self.client.get(f"/items/{item.pk}/")
+        self.assertContains(response, "Created on")
+        self.assertNotContains(response, "Updated on")
+
 
 class MediaCleanupTests(TestCase):
     def setUp(self):

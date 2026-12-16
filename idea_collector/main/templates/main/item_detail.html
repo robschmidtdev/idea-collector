@@ -65,7 +65,7 @@
 
             <p class="text-muted">
                 Created on {{ item.created_at|date:"Y-m-d H:i" }}
-                {% if item.updated_at > item.created_at %}
+                {% if item.updated_at|date:"Y-m-d H:i" != item.created_at|date:"Y-m-d H:i" %}
                     &middot; Updated on {{ item.updated_at|date:"Y-m-d H:i" }}
                 {% endif %}
             </p>
