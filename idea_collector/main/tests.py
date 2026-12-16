@@ -9,7 +9,7 @@ from unittest import mock
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
-from django.core.files.storage import default_storage
+from django.core.files.storage import FileSystemStorage, default_storage
 from django.test import TestCase, override_settings
 
 from idea_collector import storage_config
@@ -105,9 +105,11 @@ class StorageConfigTests(TestCase):
 class MediaRootSettingsTests(TestCase):
     def setUp(self):
         self.original_media_root = str(settings.MEDIA_ROOT)
+        self.original_storage = default_storage._wrapped
 
     def tearDown(self):
         settings.MEDIA_ROOT = self.original_media_root
+        default_storage._wrapped = self.original_storage
 
     def test_settings_page_renders_media_root_field(self):
         response = self.client.get("/settings/")
@@ -125,10 +127,10 @@ class MediaRootSettingsTests(TestCase):
                 },
                 follow=True,
             )
-        save_mock.assert_called_once_with(new_media_root)
-        self.assertEqual(str(settings.MEDIA_ROOT), new_media_root)
-        self.assertEqual(str(default_storage.location), new_media_root)
-        self.assertContains(response, f"Media root changed to {new_media_root}")
+        save_mock.assert_called_once_with(os.path.abspath(new_media_root))
+        self.assertEqual(str(settings.MEDIA_ROOT), os.path.abspath(new_media_root))
+        self.assertEqual(str(default_storage.location), os.path.abspath(new_media_root))
+        self.assertContains(response, f"Media root changed to {os.path.abspath(new_media_root)}")
 
     def test_save_media_root_creates_missing_directory(self):
         missing_media_root = str(Path(tempfile.mkdtemp()) / "does-not-exist-ideacollector-media")
