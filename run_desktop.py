@@ -110,6 +110,15 @@ def wait_for_http(url, timeout=60):
     return False
 
 
+def is_server_running(url):
+    try:
+        with urllib.request.urlopen(url, timeout=2) as response:
+            body = response.read(65536).decode("utf-8", errors="ignore").lower()
+            return response.status == 200 and "favicon.svg" in body
+    except Exception:
+        return False
+
+
 def start_django(base_dir):
     if is_frozen():
         sys.path.insert(0, str(base_dir))
@@ -189,28 +198,40 @@ def main(argv=None):
     setup_logging()
 
     base_dir = get_base_dir()
-    start_django(base_dir)
-    server, server_errors = start_server()
+    icon_path = get_icon_path(base_dir)
 
-    if args.self_test:
-        return run_self_test()
+    if not args.self_test and is_server_running(URL):
+        if args.no_window:
+            print(f"Server is already running at {URL}")
+            return 0
+        if sys.platform.startswith("linux"):
+            try:
+                webbrowser.open(URL)
+            except Exception:
+                print(f"Open {URL} in your browser.")
+            return 0
+    else:
+        start_django(base_dir)
+        server, server_errors = start_server()
 
-    startup_timeout = int(os.getenv("IDEACOLLECTOR_STARTUP_TIMEOUT", "30"))
-    if not wait_for_server(LOAD_HOST, PORT, timeout=startup_timeout):
-        print(f"Could not start server at {URL}")
-        for exc in server_errors:
-            print(f"Server thread error: {exc!r}", file=sys.stderr)
-        return 1
+        if args.self_test:
+            return run_self_test()
 
-    if args.no_window:
-        return serve_forever(URL)
+        startup_timeout = int(os.getenv("IDEACOLLECTOR_STARTUP_TIMEOUT", "30"))
+        if not wait_for_server(LOAD_HOST, PORT, timeout=startup_timeout):
+            print(f"Could not start server at {URL}")
+            for exc in server_errors:
+                print(f"Server thread error: {exc!r}", file=sys.stderr)
+            return 1
 
-    if sys.platform.startswith("linux"):
-        return serve_in_browser(URL)
+        if args.no_window:
+            return serve_forever(URL)
+
+        if sys.platform.startswith("linux"):
+            return serve_in_browser(URL)
 
     import webview
 
-    icon_path = get_icon_path(base_dir)
     try:
         webview.create_window("Idea Collector", URL, width=1200, height=800)
         webview.start(icon=str(icon_path) if icon_path else None)
